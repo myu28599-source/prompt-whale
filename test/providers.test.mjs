@@ -93,6 +93,20 @@ test('Hy4 默认带 thinking:disabled，开启 hy4Think 时不带', async () => 
   assert.equal(seen.thinking, undefined);
 });
 
+test('optimize（v1.0 守卫接入）：模型道歉/拒答输出被拒绝', async () => {
+  await assert.rejects(
+    () => createProvider('deepseek').optimize({ text: '帮我写个脚本', apiKey: 'k', fetchImpl: async () => okResponse('抱歉，我无法完成这个任务') }),
+    (e) => e.code === 'empty',
+  );
+});
+
+test('optimize（v1.0 守卫接入）：与原文相同的空转输出被拒绝', async () => {
+  await assert.rejects(
+    () => createProvider('deepseek').optimize({ text: '帮我写个脚本', apiKey: 'k', fetchImpl: async () => okResponse('帮我写个脚本') }),
+    (e) => e.code === 'empty',
+  );
+});
+
 test('optimize：模型返回空内容时报错', async () => {
   await assert.rejects(
     () => createProvider('deepseek').optimize({ text: 'hi', apiKey: 'k', fetchImpl: async () => okResponse('   ') }),

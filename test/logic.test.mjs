@@ -17,6 +17,8 @@ test('SYSTEM_PROMPT 逐字包含计划 §6 的 11 条规则与分隔符约定', 
   assert.match(SYSTEM_PROMPT, /10\. 【可推荐插件清单】非空时/);
   assert.match(SYSTEM_PROMPT, /11\. 若【可推荐插件清单】为空/);
   assert.match(SYSTEM_PROMPT, /绝对禁止编造清单以外的工具/);
+  assert.doesNotMatch(SYSTEM_PROMPT, /自由推荐/);
+  assert.match(SYSTEM_PROMPT, /绝不凭自身记忆给出或编造任何具体插件名/);
 });
 
 test('buildOptimizeRequest 拼出 §7 的四段上下文', () => {

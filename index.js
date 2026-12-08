@@ -72,10 +72,18 @@ function saveUi(patch) {
     y: Math.max(0, Math.round(Number(raw.y) || 0)),
     size: Math.min(96, Math.max(16, Math.round(Number(raw.size) || 20))),
   };
-  fs.mkdirSync(STATE_DIR, { recursive: true });
-  fs.writeFileSync(UI_FILE, JSON.stringify(next, null, 2), 'utf8');
+  writeJsonAtomic(UI_FILE, next);
   return next;
 }
+// 原子写：先写临时文件再 rename，避免崩溃中途留下半个坏文件（config/stats/ui/diag/heartbeat 统一走这里）。
+function writeFileAtomic(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, content, 'utf8');
+  fs.renameSync(tmp, file);
+}
+function writeJsonAtomic(file, value) { writeFileAtomic(file, JSON.stringify(value, null, 2)); }
+
 const PROFILE_PKG = path.join(DSH_HOME, 'profiles', 'desktop', 'package.json');
 const ASSETS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets');
 
@@ -125,7 +133,15 @@ function readEnabled(config) {
  * 本地 file: 插件靠顶层 - insert: 挂载，宿主面板可能判为 unaddressable 而写不进去；
  * 但只要写进去了，这里就能读到，控制面立刻报「已停用」。
  */
+let hostPatchCache = { at: 0, value: false };
 function hostPatchDisabled() {
+  // 心跳等高频请求都会走到这里，扫描结果缓存 2 秒，避免每次请求都遍历 profiles 并逐个读文件。
+  if (Date.now() - hostPatchCache.at < 2_000) return hostPatchCache.value;
+  const value = scanHostPatchDisabled();
+  hostPatchCache = { at: Date.now(), value };
+  return value;
+}
+function scanHostPatchDisabled() {
   try {
     const profilesDir = path.join(DSH_HOME, 'profiles');
     for (const entry of fs.readdirSync(profilesDir, { withFileTypes: true })) {
@@ -203,10 +219,7 @@ function saveConfig(patch) {
   if (patch.hy4Think !== undefined && patch.timeoutMs === undefined) {
     next.timeoutMs = patch.hy4Think ? 120_000 : 60_000;
   }
-  fs.mkdirSync(STATE_DIR, { recursive: true });
-  const tmp = `${CONFIG_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
-  fs.renameSync(tmp, CONFIG_FILE);
+  writeJsonAtomic(CONFIG_FILE, next);
   configCache = next;
   configCacheMtime = -1;
   return next;
@@ -249,10 +262,7 @@ function bumpStats(patch) {
   const next = { ...loadStats() };
   for (const [k, v] of Object.entries(patch)) if (typeof v === 'number') next[k] = (next[k] || 0) + v;
   try {
-    fs.mkdirSync(STATE_DIR, { recursive: true });
-    const tmp = `${STATS_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
-    fs.renameSync(tmp, STATS_FILE);
+    writeJsonAtomic(STATS_FILE, next);
   } catch { /* 统计失败不阻塞 */ }
   return next;
 }
@@ -369,7 +379,7 @@ export function apply(ctx, config = {}) {
     try {
       const result = await provider.optimize({
         text,
-        tools: built.catalog,
+        tools: toolsText, // 与 request 一致的相关性筛选后清单（旧签名兼容；此前误传未筛选全量目录）
         recs,
         apiKey,
         timeoutMs: cfg.timeoutMs,
@@ -560,8 +570,7 @@ export function apply(ctx, config = {}) {
             if (req.method === 'POST' && pathname === '/prompt-whale/diag') {
               const body = JSON.parse((await readBody(req)) || '{}');
               try {
-                fs.mkdirSync(STATE_DIR, { recursive: true });
-                fs.writeFileSync(DIAG_FILE, JSON.stringify({ at: Date.now(), ...body }, null, 2), 'utf8');
+                writeJsonAtomic(DIAG_FILE, { at: Date.now(), ...body });
               } catch { /* 诊断落盘失败不影响功能 */ }
               return json(200, { ok: true });
             }
@@ -580,8 +589,7 @@ export function apply(ctx, config = {}) {
                 enabled: on,
               };
               try {
-                fs.mkdirSync(STATE_DIR, { recursive: true });
-                fs.writeFileSync(HEARTBEAT_FILE, JSON.stringify(snapshot, null, 2), 'utf8');
+                writeJsonAtomic(HEARTBEAT_FILE, snapshot);
               } catch { /* 落盘失败不影响响应 */ }
               return json(200, { ok: true, enabled: snapshot.enabled, at: snapshot.at });
             }
