@@ -7,9 +7,10 @@
 
 **简体中文**
 
+  <img alt="版本" src="https://img.shields.io/badge/version-1.0.0-2ea44f?style=flat-square">
   <img alt="许可证" src="https://img.shields.io/badge/license-MIT-263146?style=flat-square">
   <img alt="Node" src="https://img.shields.io/badge/node-18%2B-4b6fff?style=flat-square">
-  <img alt="测试" src="https://img.shields.io/badge/tests-58%2F58-brightgreen?style=flat-square">
+  <img alt="测试" src="https://img.shields.io/badge/tests-63%2F63-brightgreen?style=flat-square">
   <img alt="免费" src="https://img.shields.io/badge/Agnes-免费注册即用-f59e0b?style=flat-square">
   <img alt="后端" src="https://img.shields.io/badge/providers-Agnes%7CHy4%7CDeepSeek%7C自定义-orange?style=flat-square">
   <img alt="零依赖" src="https://img.shields.io/badge/dependencies-zero-7da1de?style=flat-square">
@@ -23,7 +24,7 @@
 > 把 DSH 主输入框里**尚未发送**的草稿，交给大模型润色成自包含、可直接执行的高质量提示词，
 > 并顺带从官方插件市场（4700+ 插件）推荐你还没装的实用插件。
 >
-> **填一把 Agnes 的 API Key 就能免费用** · 58 项单元测试全过 · 真实出图对比实测提分
+> **填一把 Agnes 的 API Key 就能免费用** · 63 项单元测试全过 · 真实出图对比实测提分
 > · 小鲸鱼娘想放哪就放哪、想多大就多大
 
 </div>
@@ -59,7 +60,7 @@
 - **双击复位**——一键回到默认停靠位
 - **位置和大小会记住**——重启 DSH 后还在你放的地方
 - 设置页里还有**大小滑块**和坐标显示，鼠标不惯也可以精确调
-- 亮色 / 暗色主题自动跟随宿主；GIF 动图 base64 内联进插件本体，删掉 assets 目录鲸鱼娘也不会丢
+- 亮色 / 暗色主题自动跟随宿主；GIF 动图走插件自带 assets（后端路由直发，client 不再背整张 base64），PNG 静态图仍内联作兜底，动图加载失败自动切换
 
 ### 其他值得一提的
 
@@ -197,7 +198,7 @@ dsh plugin --profile desktop remove prompt-whale
 
 </details>
 
-除了出图对比，插件本身在真实 DSH 环境跑过完整验收：**58 项单元测试全过**（`node --test`，不出网）、21 项离线控制面 smoke 通过、真实环境端到端优化 3.78s 返回、市场索引三源竞速 1.7s 拉到 4704 条、DSH 强杀重启无 crash。
+除了出图对比，插件本身在真实 DSH 环境跑过完整验收：**63 项单元测试全过**（`node --test`，不出网）、21 项离线控制面 smoke 通过、真实环境端到端优化 3.78s 返回、市场索引三源竞速 1.7s 拉到 4704 条、DSH 强杀重启无 crash。
 
 ---
 
@@ -233,7 +234,7 @@ prompt-whale/
 │   ├── tool-relevance.js    工具相关性打分与筛选
 │   ├── plugin-discovery.js  市场索引竞速 / 缓存 / 减已装
 │   └── providers/           Agnes / Hy4 / DeepSeek 适配
-└── test/                    58 个单测
+└── test/                    63 个单测
 ```
 
 ## 🔧 排错
@@ -244,7 +245,7 @@ prompt-whale/
 | 优化报 401 / 402 / 429 | Key 无效 / 额度不足 / 限流；设置页「运行润色自测」会显示错误原文 |
 | 优化很慢 | 首次要拉市场索引（≤9s），之后走 24h 缓存；换后端对比可在设置页一键切 |
 | 替换不生效 | `GET /prompt-whale/diag` 看写入通道诊断；最坏用浮层「复制」手动粘贴 |
-| 图标裂了 | 插件已把鲸鱼图 base64 内联，正常不会裂；仍异常时重启 DSH |
+| 图标裂了 | 鲸鱼动图由后端从插件 assets 直发、静态图内联兜底，正常不会裂；仍异常时重启 DSH |
 
 ## 🔒 安全与隐私
 
