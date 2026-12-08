@@ -10,7 +10,7 @@
   <img alt="版本" src="https://img.shields.io/badge/version-1.0.0-2ea44f?style=flat-square">
   <img alt="许可证" src="https://img.shields.io/badge/license-MIT-263146?style=flat-square">
   <img alt="Node" src="https://img.shields.io/badge/node-18%2B-4b6fff?style=flat-square">
-  <img alt="测试" src="https://img.shields.io/badge/tests-63%2F63-brightgreen?style=flat-square">
+  <img alt="测试" src="https://img.shields.io/badge/tests-72%2F72-brightgreen?style=flat-square">
   <img alt="免费" src="https://img.shields.io/badge/Agnes-免费注册即用-f59e0b?style=flat-square">
   <img alt="后端" src="https://img.shields.io/badge/providers-Agnes%7CHy4%7CDeepSeek%7C自定义-orange?style=flat-square">
   <img alt="零依赖" src="https://img.shields.io/badge/dependencies-zero-7da1de?style=flat-square">
@@ -24,7 +24,7 @@
 > 把 DSH 主输入框里**尚未发送**的草稿，交给大模型润色成自包含、可直接执行的高质量提示词，
 > 并顺带从官方插件市场（4700+ 插件）推荐你还没装的实用插件。
 >
-> **填一把 Agnes 的 API Key 就能免费用** · 63 项单元测试全过 · 真实出图对比实测提分
+> **填一把 Agnes 的 API Key 就能免费用** · 72 项单元测试全过 · 真实出图对比实测提分
 > · 小鲸鱼娘想放哪就放哪、想多大就多大
 
 </div>
@@ -215,6 +215,8 @@ dsh plugin --profile desktop remove prompt-whale
 | 按钮外观 | 16–96px + 位置 | 停靠 + 20px | 滑块精调，拖拽 / 滚轮 / 双击复位见上文 |
 | 超时 / 温度 | number | 60s / 0.3 | Hy4 深度思考时超时自动顶到 120s |
 | 工具黑名单 | 每行一个正则 | 空 | 命中的工具会**真实从清单里剔除**，不只是 UI 摆设 |
+| 目标模型 | 自由文本 | 空（标准档） | 优化好的提示词准备拿去哪个模型用：强模型走极简档少干预，SD 系走详细档，决定「最多补几个缺失槽位」 |
+| 动态品类 | 开 / 关 | 开 | 头部品类本地规则分类；长尾品类由模型在同一次优化里顺带生成品类模板并缓存（不额外多调一次模型），下次同类直接命中缓存 |
 
 > 混元 Hy4 / DeepSeek / 自定义的 Key 与接入地址同样在设置页填写即可，各后端一行的说明设置页里有内置提示。
 
@@ -233,8 +235,9 @@ prompt-whale/
 │   ├── context-policy.js    按需上下文判定（本地正则，零 API）
 │   ├── tool-relevance.js    工具相关性打分与筛选
 │   ├── plugin-discovery.js  市场索引竞速 / 缓存 / 减已装
+│   ├── dynamic.js           动态品类适配（规则分类 + 模板缓存 + 模型档位）
 │   └── providers/           Agnes / Hy4 / DeepSeek 适配
-└── test/                    63 个单测
+└── test/                    72 个单测
 ```
 
 ## 🔧 排错

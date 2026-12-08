@@ -35,6 +35,12 @@ import {
   CATALOG_POLICIES,
 } from './lib/context-policy.js';
 import { rankToolsByRelevance } from './lib/tool-relevance.js';
+import {
+  planOptimization,
+  appendDynamicDirective,
+  upsertTemplate,
+  sanitizeTemplate,
+} from './lib/dynamic.js';
 import { createProvider, isProviderName, PROVIDER_META, PROVIDER_ORDER } from './lib/providers/index.js';
 import { fetchCatalog, clearCache, CATALOG_MODES } from './lib/plugin-discovery.js';
 
@@ -49,6 +55,7 @@ const CACHE_FILE = path.join(STATE_DIR, 'plugin-cache.json');
 const DIAG_FILE = path.join(STATE_DIR, 'diag.json');
 const HEARTBEAT_FILE = path.join(STATE_DIR, 'heartbeat.json');
 const UI_FILE = path.join(STATE_DIR, 'dock-ui.json');
+const CATEGORY_FILE = path.join(STATE_DIR, 'category-templates.json');
 const DEFAULT_UI = { mode: 'dock', x: 0, y: 0, size: 20 };
 
 /** 按钮外观：mode=dock 停靠输入框旁；float 时按 x/y 固定定位，size 为头像边长。 */
@@ -99,6 +106,8 @@ const DEFAULT_CONFIG = {
   catalogPolicy: 'auto',
   catalogMode: 'flat',
   imageMode: 'auto-style',
+  targetModel: '',
+  dynamicCategory: true,
   provider: 'agnes',
   models: {},
   baseURLs: {},
@@ -184,6 +193,8 @@ function loadConfig() {
       catalogPolicy: CATALOG_POLICIES.includes(raw.catalogPolicy) ? raw.catalogPolicy : DEFAULT_CONFIG.catalogPolicy,
       catalogMode: CATALOG_MODES.includes(raw.catalogMode) ? raw.catalogMode : DEFAULT_CONFIG.catalogMode,
       imageMode: IMAGE_MODES.includes(raw.imageMode) ? raw.imageMode : DEFAULT_CONFIG.imageMode,
+      targetModel: typeof raw.targetModel === 'string' ? raw.targetModel.slice(0, 80) : DEFAULT_CONFIG.targetModel,
+      dynamicCategory: typeof raw.dynamicCategory === 'boolean' ? raw.dynamicCategory : DEFAULT_CONFIG.dynamicCategory,
     };
     configCache = next;
     configCacheMtime = st.mtimeMs;
@@ -205,6 +216,9 @@ function saveConfig(patch) {
   if (patch.catalogPolicy !== undefined && !CATALOG_POLICIES.includes(patch.catalogPolicy)) throw new TypeError('catalogPolicy 必须是 auto / always / never');
   if (patch.catalogMode !== undefined && !CATALOG_MODES.includes(patch.catalogMode)) throw new TypeError('catalogMode 必须是 flat / aggregated');
   if (patch.imageMode !== undefined && !IMAGE_MODES.includes(patch.imageMode)) throw new TypeError('imageMode 必须是 auto-style / follow-intent');
+  if (patch.targetModel !== undefined && typeof patch.targetModel !== 'string') throw new TypeError('targetModel 必须是字符串');
+  if (patch.targetModel !== undefined) next.targetModel = patch.targetModel.slice(0, 80);
+  if (patch.dynamicCategory !== undefined && typeof patch.dynamicCategory !== 'boolean') throw new TypeError('dynamicCategory 必须是布尔');
   if (patch.timeoutMs !== undefined) {
     const v = Number(patch.timeoutMs);
     if (!Number.isFinite(v)) throw new TypeError('timeoutMs 必须是数字');
@@ -267,6 +281,25 @@ function bumpStats(patch) {
   return next;
 }
 
+/** 动态品类模板缓存：靠流量自己长，文件不存在 / 损坏一律按空缓存处理。 */
+function loadCategoryTemplates() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(CATEGORY_FILE, 'utf8'));
+    const list = Array.isArray(raw) ? raw : raw?.templates;
+    return (Array.isArray(list) ? list : []).map((x) => sanitizeTemplate(x)).filter(Boolean);
+  } catch { return []; }
+}
+
+/** 把模型回传的品类模板并入缓存落盘。成功返回 true。 */
+function saveCategoryTemplate(template) {
+  const tpl = sanitizeTemplate(template);
+  if (!tpl) return false;
+  try {
+    writeJsonAtomic(CATEGORY_FILE, { templates: upsertTemplate(loadCategoryTemplates(), tpl) });
+    return true;
+  } catch { return false; }
+}
+
 /** 已装插件标识：profile 的 dependencies keys（best-effort，配合工具清单一起做减法）。 */
 function installedPlugins() {
   const set = new Set();
@@ -322,7 +355,7 @@ export function apply(ctx, config = {}) {
   }
 
   // ── 优化主流程 ────────────────────────────────────────────────────────────
-  async function optimizeOnce(rawText, { task } = {}) {
+  async function optimizeOnce(rawText, { task, targetModel } = {}) {
     const text = typeof rawText === 'string' ? rawText.trim() : '';
     if (!text) return { ok: false, error: '输入框里还没有内容，先写点什么再点小鲸鱼' };
     if (text.length > MAX_INPUT_CHARS) return { ok: false, error: `草稿超过 ${MAX_INPUT_CHARS} 字，先精简一下` };
@@ -370,9 +403,20 @@ export function apply(ctx, config = {}) {
     }
     const recs = discovery.available ? discovery.catalogText : '(无)';
     const baseRequest = lean ? buildLeanRequest(text) : buildOptimizeRequest(text, toolsText, recs);
+    // 动态品类适配（瘦身版）：纯本地规划（规则分类 + 缓存匹配 + 模型档位查表），
+    // 只往 system 里追加一段指令，全程仍只有一次模型调用；长尾品类的模板
+    // 由模型在同一次输出末尾用 WHALE_META 顺带回传，回来后落盘缓存。
+    const plan = cfg.dynamicCategory === false
+      ? null
+      : planOptimization(text, {
+        task,
+        targetModel: typeof targetModel === 'string' && targetModel ? targetModel : cfg.targetModel,
+        templates: loadCategoryTemplates(),
+      });
+    const withDynamic = plan ? appendDynamicDirective(baseRequest, plan) : baseRequest;
     // 生图任务：把风格指令追加进 system（非生图任务原样透传，零影响）。
     // 传入 text 与已算好的 userStyle，确保「用户已指定画风 → 强制保留」的优先级生效。
-    const request = isImage ? appendImageDirective(baseRequest, imageMode, text, userStyle) : baseRequest;
+    const request = isImage ? appendImageDirective(withDynamic, imageMode, text, userStyle) : withDynamic;
     const promptChars = request.system.length + request.userContent.length;
     const systemSaved = SYSTEM_PROMPT.length - LEAN_SYSTEM_PROMPT.length;
 
@@ -391,6 +435,10 @@ export function apply(ctx, config = {}) {
         extraBody: cfg.provider === 'hunyuan' && cfg.hy4Think ? {} : undefined,
       });
       bumpStats({ optimized: 1 });
+      // 动态品类首访：模型回传了新模板就落盘，之后同类任务直接命中缓存。
+      const templateCached = plan?.source === 'dynamic' && result.template
+        ? saveCategoryTemplate(result.template)
+        : false;
       return {
         ok: true,
         optimized: result.optimized,
@@ -406,6 +454,13 @@ export function apply(ctx, config = {}) {
           catalogMode: cfg.catalogMode,
           catalogStyle: cfg.catalogMode === 'aggregated' ? '分类聚合' : '扁平列表',
           task: isImage ? 'image' : 'general',
+          category: plan?.category || 'off',
+          categorySource: plan?.source || 'off',
+          categorySlots: plan?.slots || [],
+          targetTier: plan?.tier || 'off',
+          targetSlotBudget: plan?.slotBudget || 0,
+          templateCached,
+          extraModelCalls: 0,
           imageMode: isImage ? imageMode : 'n/a',
           imageUserStyleDetected: isImage ? userStyle : false,
           imageEffectivePolicy: isImage ? (userStyle ? 'respect-user-style' : imageMode) : 'n/a',
@@ -542,7 +597,7 @@ export function apply(ctx, config = {}) {
             if (req.method === 'POST' && pathname === '/prompt-whale/config') {
               const body = JSON.parse((await readBody(req)) || '{}');
               const patch = {};
-              for (const key of ['enabled', 'catalogPolicy', 'catalogMode', 'imageMode', 'provider', 'models', 'baseURLs', 'timeoutMs', 'temperature', 'blacklist', 'hy4Think']) {
+              for (const key of ['enabled', 'catalogPolicy', 'catalogMode', 'imageMode', 'provider', 'models', 'baseURLs', 'timeoutMs', 'temperature', 'blacklist', 'hy4Think', 'targetModel', 'dynamicCategory']) {
                 if (body[key] !== undefined) patch[key] = body[key];
               }
               return json(200, { ok: true, config: saveConfig(patch) });
@@ -609,7 +664,7 @@ export function apply(ctx, config = {}) {
 
             if (req.method === 'POST' && pathname === '/prompt-whale/optimize') {
               const body = JSON.parse((await readBody(req)) || '{}');
-              return json(200, await optimizeOnce(body.text, { task: body.task }));
+              return json(200, await optimizeOnce(body.text, { task: body.task, targetModel: body.targetModel }));
             }
 
             return json(404, { ok: false, error: 'not found' });

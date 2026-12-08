@@ -627,6 +627,7 @@
               catalogPolicy: d.config.catalogPolicy || 'auto',
               catalogMode: d.config.catalogMode || 'flat',
               imageMode: d.config.imageMode || 'auto-style',
+              targetModel: d.config.targetModel || '',
               blacklist: (d.config.blacklist || []).join('\n'),
             });
           } else setMsg('无法连接插件后端');
@@ -653,6 +654,7 @@
             catalogPolicy: source.catalogPolicy || 'auto',
             catalogMode: source.catalogMode || 'flat',
             imageMode: source.imageMode || 'auto-style',
+            targetModel: String(source.targetModel || '').trim(),
             blacklist: String(source.blacklist || '').split('\n').map((x) => x.trim()).filter(Boolean),
           };
           const d = await post('/config', patch).catch((e) => ({ ok: false, error: String(e?.message || e) }));
@@ -686,6 +688,7 @@
           form.catalogPolicy !== (data.config.catalogPolicy || 'auto') ||
           form.catalogMode !== (data.config.catalogMode || 'flat') ||
           form.imageMode !== (data.config.imageMode || 'auto-style') ||
+          String(form.targetModel || '') !== (data.config.targetModel || '') ||
           String(form.blacklist || '') !== (data.config.blacklist || []).join('\n') ||
           JSON.stringify(form.models || {}) !== JSON.stringify(data.config.models || {}) ||
           JSON.stringify(form.baseURLs || {}) !== JSON.stringify(data.config.baseURLs || {})
@@ -823,6 +826,14 @@
               ),
               h('p', { style: { ...s.hint, margin: '6px 0 0' } },
                 '切换即自动保存，下次润色生效。'),
+            )),
+            field('目标模型（优化好的提示词准备拿去哪个模型用，可留空）', h('div', null,
+              h('input', {
+                type: 'text', value: form.targetModel || '', placeholder: '如 Midjourney / Stable Diffusion / GPT-5 / DeepSeek',
+                onChange: (e) => setForm({ ...form, targetModel: e.target.value }), style: { ...s.input, width: '100%' },
+              }),
+              h('p', { style: { ...s.hint, margin: '6px 0 0' } },
+                '动态品类适配：强模型自动走极简档（少干预、只补关键缺失），SD 类标签模型走详细档，留空按标准档。品类靠本地规则 + 缓存模板判断，长尾新品类由模型在同一次优化里顺带生成模板并缓存，不额外多调一次模型。改完点「保存配置」生效。'),
             )),
             field('工具黑名单（每行一个正则）', h('textarea', {
               rows: 2, value: form.blacklist,
