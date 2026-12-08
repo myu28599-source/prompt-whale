@@ -19,7 +19,6 @@
 - **优化请求可取消**：浮层润色中新增「取消本次优化」按钮，通过 AbortController 中止请求，取消后草稿不做任何改动；重复点击会先中止上一次请求。
 
 ### 工程
-- 新增 GitHub Actions CI（Node 18 / 20 / 22 × `npm test`）。
 - 单测 61 → 63，新增守卫接入的回归用例与第 11 条口径断言。
 - README 测试徽章与计数同步为 63/63；package.json 补 repository / homepage，author 更正。
 
