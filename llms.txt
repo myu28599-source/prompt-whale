@@ -1,0 +1,20 @@
+# prompt-whale
+> A DSH (DeepSeek Harness) plugin that polishes unsent drafts in the DSH composer into self-contained, high-quality prompts, using a user-chosen OpenAI-compatible model (default Agnes free tier; also Hunyuan Hy4, DeepSeek, or custom). The polished draft can be edited in a floating panel before replacing the draft or cancelling. It also recommends not-yet-installed plugins from the DSH plugin catalog.
+> 小鲸鱼提示词助手：把 DSH 主输入框里未发送的草稿交给可选大模型润色成自包含的高质量提示词，浮层可编辑后替换或取消，并推荐生态里尚未安装的插件。
+
+## Install
+- dsh plugin --profile desktop add github:myu28599-source/prompt-whale
+- Requires Node >= 18. Default backend Agnes (free tier, API key in settings page); Hunyuan Hy4 / DeepSeek / custom OpenAI-compatible backend selectable in settings.
+
+## Use when
+- You are writing a prompt in DSH and want a more detailed, self-contained version before sending.
+- You want the polished prompt reviewed/edited before it replaces your draft.
+- You use a weaker image/text model that needs detailed prompts, or a strong model that needs only light polishing (model-adaptive).
+
+## Do not use when
+- You want the draft sent as-is without polishing.
+- You do not want draft text sent to a model backend (polishing sends the draft to the backend you configured).
+
+## Links
+- Repository: https://github.com/myu28599-source/prompt-whale
+- Version: 1.1.0, License: MIT

@@ -7,7 +7,7 @@
 
 **简体中文**
 
-  <img alt="版本" src="https://img.shields.io/badge/version-1.0.0-2ea44f?style=flat-square">
+  <img alt="版本" src="https://img.shields.io/badge/version-1.1.0-2ea44f?style=flat-square">
   <img alt="许可证" src="https://img.shields.io/badge/license-MIT-263146?style=flat-square">
   <img alt="Node" src="https://img.shields.io/badge/node-18%2B-4b6fff?style=flat-square">
   <img alt="测试" src="https://img.shields.io/badge/tests-72%2F72-brightgreen?style=flat-square">
@@ -28,6 +28,16 @@
 > · 小鲸鱼娘想放哪就放哪、想多大就多大
 
 </div>
+
+prompt-whale 是一个 DSH（DeepSeek Harness）插件，适合在 DSH 里写提示词、想在发送前把草稿润色得更完整自包含的人：点一下小鲸鱼，把还没发送的草稿交给自己选的大模型润色，在浮层里确认后再替换草稿，也可以取消。
+
+prompt-whale is a DSH (DeepSeek Harness) plugin for anyone who writes prompts in DSH and wants the unsent draft polished into a self-contained, high-quality prompt before sending: pick a model backend, review the polished draft in a floating panel, then replace the draft or cancel.
+
+## 什么时候用 / 什么时候不用
+
+- **在 DSH 里写提示词总觉得不够详细怎么办？** 点一下小鲸鱼，让模型把草稿补成自包含的高质量提示词，浮层里改好确认后再替换。
+- **怕润色改了我的原意怎么办？** 润色结果先在浮层里给你看，可以编辑，不满意就取消，草稿原样不动。
+- **不用的时候：** 想原样发送草稿就不用点；不想把草稿发给模型后端也不用点——润色会把草稿发给你在设置页配置的那个后端。
 
 ---
 
